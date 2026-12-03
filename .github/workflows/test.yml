@@ -1,0 +1,51 @@
+name: Validate PHP Package
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+
+      - name: Validate Composer
+        run: composer validate --strict
+
+      - name: Install dependencies
+        run: composer install --no-interaction
+
+      - name: Check PHP syntax
+        run: php -l src/Probability.php
+
+      - name: Test calculations
+        run: |
+          php -r '
+          require "vendor/autoload.php";
+          use AuStatisticalToolkit\Probability;
+          $x = [0, 2];
+          $p = [0.52, 0.48];
+          $rtp = Probability::theoreticalRtp($x, $p, 1);
+          $mean = Probability::expectedValue($x, $p);
+          $var = Probability::variance($x, $p);
+          $sd = Probability::standardDeviation($x, $p);
+          if (abs($rtp - 96) > 1e-9 ||
+              abs($mean - 0.96) > 1e-9 ||
+              abs($var - 0.9984) > 1e-9 ||
+              abs($sd - sqrt(0.9984)) > 1e-9) {
+              exit(1);
+          }
+          echo "All tests passed\n";
+          '
